@@ -12,9 +12,9 @@ import yaml
 
 INITIALS = "am"
 SCRIPT_PATH = Path("cyclic_peptides/cyclic_peptides_run.py")
-STORAGE_PATHS = sorted(Path("cyclic_peptides").glob("*-storage.nc"))
-CHECKPOINT_PATHS = sorted(Path("cyclic_peptides").glob("*-checkpoint.nc"))
-FF = "3.0.0a0-OPC3"
+STORAGE_PATHS = sorted(Path("cyclic_peptides/setup").glob("*-storage.nc"))
+CHECKPOINT_PATHS = sorted(Path("cyclic_peptides/setup").glob("*-checkpoint.nc"))
+FF = "3.0.0-OPC3"
 TARGET_PATTERN = r"^.*/(.+)-storage.nc$"
 LOCAL_RESULT_DIR = Path("cyclic_peptides/results")
 N_REPLICATES = 3

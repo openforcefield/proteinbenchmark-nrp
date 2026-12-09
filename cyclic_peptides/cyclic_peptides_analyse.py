@@ -74,7 +74,7 @@ def main(
         for replica_dir in target_path.glob("replica-*"):
             storage_path = replica_dir / f"{target.sequence}-storage.nc"
             checkpoint_path = replica_dir / f"{target.sequence}-checkpoint.nc"
-            topology_path = config_json.parent / f"{target.name}-rung0.pdb"
+            topology_path = config_json.parent / "setup" / f"{target.name}-rung0.pdb"
             storage_to_dcd_pdb(storage_path, checkpoint_path, topology_path, overwrite_files)
 
 
