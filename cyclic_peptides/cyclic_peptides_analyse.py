@@ -123,18 +123,18 @@ def storage_to_dcd_pdb(
     for i, j in bonds:
         topology.add_bond(topology.atom(i), topology.atom(j))
 
-    # get positions and box vectors of the bottom-most rung
-    positions = nc.variables["positions"]
-    box_vectors = nc.variables["box_vectors"]
-    positions = numpy.asarray(positions)[:, 0, :, :]
-    box_vecs = numpy.asarray(box_vectors)[:, 0, :, :]
+    # get positions and box vectors of the bottom-most rung (state)
+    states = numpy.asarray(nc.variables["states"])
+    iterations, replica_in_state_0 = numpy.nonzero(states == 0)
+    positions = numpy.asarray(nc.variables["positions"])[iterations, replica_in_state_0, :, :]
+    box_vectors = numpy.asarray(nc.variables["box_vectors"])[iterations, replica_in_state_0, :, :]
 
     # Compile into a DCD file
     traj = mdtraj.Trajectory(
         positions,
         topology=topology,
     )
-    traj.unitcell_vectors = box_vecs
+    traj.unitcell_vectors = box_vectors
     traj.make_molecules_whole(inplace=True)
     traj.remove_solvent(inplace=True)
     traj.superpose(pdb_traj.remove_solvent())
