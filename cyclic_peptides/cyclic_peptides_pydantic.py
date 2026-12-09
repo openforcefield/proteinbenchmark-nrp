@@ -2,6 +2,8 @@
 
 Run this file directly to validate the schema equivalence and config.json parsing:
     python cyclic-peptides-benchmark-pydantic.py
+
+This is designed to match the JSON Schema exactly.
 """
 
 from __future__ import annotations
