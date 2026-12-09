@@ -19,9 +19,10 @@ openmmtools = ">=0.26.0"
 cyclopts = "*"
 mdanalysis = ">=2.10.0"
 mdtraj = ">=1.11.1"
+nglview = "==3.0.8"
 
 [pypi-dependencies]
-proteinbenchmark = { git = "https://www.github.com/openforcefield/proteinbenchmark", rev = "main" }
+proteinbenchmark = { git = "https://www.github.com/openforcefield/proteinbenchmark", rev = "nmr-json-read" }
 
 [feature.nagl.dependencies]
 openff-nagl = ">=0.5.4"

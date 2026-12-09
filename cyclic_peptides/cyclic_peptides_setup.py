@@ -191,7 +191,7 @@ def prep_target_packmol(
     force_field: ForceField,
     vizualization_file: Path,
 ) -> tuple[Interchange, list[Quantity]]:
-    peptide = Molecule.from_smiles(smiles, allow_undefined_stereo=True)
+    peptide = Molecule.from_smiles(smiles, allow_undefined_stereo=False)
     peptide.properties["sequence"] = sequence
     peptide.properties["name"] = name
     peptide.perceive_residues()
