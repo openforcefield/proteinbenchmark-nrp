@@ -441,7 +441,7 @@ def prep_target_modeller(
     force_field: ForceField,
     vizualization_file: Path,
 ) -> tuple[Interchange, list[Quantity], list[Quantity]]:
-    peptide = Molecule.from_smiles(smiles, allow_undefined_stereo=True)
+    peptide = Molecule.from_smiles(smiles, allow_undefined_stereo=False)
     peptide.properties["sequence"] = sequence
     peptide.properties["name"] = name
     vizualization_file.write_text(
