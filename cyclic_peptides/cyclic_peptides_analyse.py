@@ -145,9 +145,56 @@ def storage_to_dcd_pdb(
     pdb_path = storage_path.with_suffix(".aligned.reindexed.pdb")
     traj.save_dcd(dcd_path, force_overwrite=overwrite_files)
     _log.info("Saved %s with %s frames, %s atoms", dcd_path, traj.n_frames, traj.n_atoms)
-    traj[0].save_pdb(pdb_path, force_overwrite=overwrite_files)
+    save_pdb_with_all_bonds(traj[0], pdb_path, force_overwrite=overwrite_files)
     _log.info("Saved %s with %s atoms", pdb_path, traj.n_atoms)
 
+
+def save_pdb_with_all_bonds(frame: mdtraj.Trajectory, path: Path, force_overwrite: bool) -> None:
+    """Save ``frame`` to a PDB file with a CONECT record for every bond.
+
+    mdtraj only writes CONECT records for bonds involving a non-standard residue,
+    and on reading infers the rest from standard residue templates plus peptide
+    bonds between consecutive residues. That silently drops the head-to-tail bond
+    of a cyclic peptide, so we replace mdtraj's CONECT records with a full set.
+    """
+    frame.save_pdb(path, force_overwrite=force_overwrite)
+    lines = path.read_text().splitlines()
+    # mdtraj writes atoms in topology order, but serials skip numbers at TER records
+    serials = [int(line[6:11]) for line in lines if line.startswith(("ATOM  ", "HETATM"))]
+    assert len(serials) == frame.n_atoms
+    conect = [
+        f"CONECT{serials[atom_1.index]:5d}{serials[atom_2.index]:5d}"
+        for atom_1, atom_2 in frame.topology.bonds
+    ]
+
+    # Find the single contiguous CONECT block
+    try:
+        first_conect_line_idx = next(
+            i
+            for i, line in enumerate(lines)
+            if line.startswith("CONECT")
+        )
+        last_conect_line_idx = next(
+            i
+            for i, line in reversed(list(enumerate(lines)))
+            if line.startswith("CONECT")
+        )
+    except StopIteration:
+        # If there is no CONECT block, we'll insert it before the "END" record
+        first_conect_line_idx = lines.index("END")
+        last_conect_line_idx = lines.index("END") - 1
+    # Assert that there was a single contiguous CONECT block
+    assert all(
+        line.startswith("CONECT")
+        for line in lines[first_conect_line_idx:last_conect_line_idx+1]
+    )
+
+    # Write the PDB file with the CONECT block replaced
+    path.write_text("\n".join(
+        lines[:first_conect_line_idx]
+        + conect
+        + lines[last_conect_line_idx+1:]
+    ) + "\n")
 
 def system_from_openmmtools_storage(nc: netCDF4.Dataset) -> openmm.System:
     system_raw = b"".join(
