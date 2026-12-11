@@ -24,6 +24,10 @@ from openmmforcefields.generators.template_generators import SMIRNOFFTemplateGen
 from proteinbenchmark import OpenMMHrexEnsemble, OpenMMSimulation
 from proteinbenchmark import read_xml as read_system_xml
 from proteinbenchmark import write_xml as write_system_xml
+from proteinbenchmark.simulation_parameters import (
+    NONBONDED_CUTOFF,
+    VDW_SWITCH_WIDTH,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -71,7 +75,9 @@ def main(config_json: Path, debug: bool = False) -> None:
             n_replicas=n_replicas,
             **target,
             **config["configuration"]["solvation"],
-            force_field=ForceField(*config["configuration"]["force_field_files"]),
+            force_field=load_force_field(
+                config["configuration"]["force_field_files"],
+            ),
             vizualization_file=ffn("visualization_file"),
         )
         target_name = interchange.topology.molecule(0).properties["name"]
@@ -176,6 +182,36 @@ def main(config_json: Path, debug: bool = False) -> None:
             ),
         )
         LOGGER.info("  Done!")
+
+
+def load_force_field(files: list[str]) -> ForceField | openmm.app.ForceField:
+    """
+    Load SMIRNOFF force fields (all files ``.offxml``) with the OpenFF Toolkit,
+    or OpenMM/openmmforcefields force fields (all files ``.xml``) with OpenMM.
+    """
+    is_smirnoff = {Path(file).suffix == ".offxml" for file in files}
+    if len(is_smirnoff) != 1:
+        raise ValueError("Cannot mix SMIRNOFF and OpenMM force field files")
+    if is_smirnoff.pop():
+        return ForceField(*files)
+    return openmm.app.ForceField(*files)
+
+
+def perceive_contiguous_residues(peptide: Molecule) -> Molecule:
+    """
+    Perceive residues, including D-amino acids, and reorder atoms so that each
+    residue is contiguous, as OpenMM requires to match residue templates.
+    """
+    peptide.perceive_residues(strict_chirality=False)
+    # sorted() is stable, so atoms keep their relative order within a residue
+    order = sorted(
+        range(peptide.n_atoms),
+        key=lambda atom_idx: int(peptide.atom(atom_idx).metadata["residue_number"]),
+    )
+    properties = peptide.properties
+    peptide = peptide.remap({old: new for new, old in enumerate(order)})
+    peptide.properties.update(properties)
+    return peptide
 
 
 def prep_target_packmol(
@@ -438,12 +474,15 @@ def prep_target_modeller(
     smiles: str,
     sequence: str,
     name: str,
-    force_field: ForceField,
+    force_field: ForceField | openmm.app.ForceField,
     vizualization_file: Path,
 ) -> tuple[Interchange, list[Quantity], list[Quantity]]:
     peptide = Molecule.from_smiles(smiles, allow_undefined_stereo=False)
     peptide.properties["sequence"] = sequence
     peptide.properties["name"] = name
+    # Note this REORDERS peptide atoms so that residues are contiguous, which
+    # OpenMM force fields and PDB files require
+    peptide = perceive_contiguous_residues(peptide)
     vizualization_file.write_text(
         peptide.visualize(backend="rdkit", show_all_hydrogens=False).data,
     )
@@ -482,11 +521,36 @@ def prep_target_modeller(
         positions.append(this_positions)
         boxes.append(solvated_top.box_vectors)
 
-    solvated_top.molecule(0).perceive_residues()
-    base_interchange = Interchange.from_smirnoff(
-        force_field=force_field,
-        topology=solvated_top,
-    )
+    # Residue metadata was restored after solvation; refresh .residues
+    solvated_top.molecule(0).update_hierarchy_schemes()
+    if isinstance(force_field, openmm.app.ForceField):
+        system = force_field.createSystem(
+            solvated_top.to_openmm(),
+            nonbondedMethod=openmm.app.PME,
+            nonbondedCutoff=NONBONDED_CUTOFF.to_openmm(),
+            switchDistance=(NONBONDED_CUTOFF - VDW_SWITCH_WIDTH).to_openmm(),
+            constraints=openmm.app.HBonds,
+            rigidWater=True,
+        )
+        base_interchange = Interchange.from_openmm(
+            system=system,
+            topology=solvated_top,
+            positions=solvated_top.get_positions(),
+            box_vectors=solvated_top.box_vectors,
+        )
+        # from_openmm() assumes rounded Amber 1-4 scale factors, so take them from the force field
+        (nonbonded_generator,) = (
+            generator
+            for generator in force_field.getGenerators()
+            if isinstance(generator, openmm.app.forcefield.NonbondedGenerator)
+        )
+        base_interchange["Electrostatics"].scale_14 = nonbonded_generator.coulomb14scale
+        base_interchange["vdW"].scale_14 = nonbonded_generator.lj14scale
+    else:
+        base_interchange = Interchange.from_smirnoff(
+            force_field=force_field,
+            topology=solvated_top,
+        )
 
     return (base_interchange, positions, boxes)
 

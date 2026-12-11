@@ -156,8 +156,11 @@ class Configuration(BaseModel):
 
     force_field_files: Annotated[list[str], Field(min_length=1)] = Field(
         description=(
-            "Ordered list of OpenFF SMIRNOFF force field files passed to ForceField()."
-            ' Example: ["openff_no_water-3.0.0-alpha0.offxml", "opc3.offxml"]'
+            "Ordered list of force field files. Either all OpenFF SMIRNOFF (.offxml)"
+            " files passed to openff.toolkit.ForceField(), or all OpenMM (.xml) files"
+            " passed to openmm.app.ForceField() (3-site water models only)."
+            ' Examples: ["openff_no_water-3.0.0-alpha0.offxml", "opc3.offxml"],'
+            ' ["amber/protein.ff14SB.xml", "amber/opc3_standard.xml"]'
         )
     )
     solvation: Solvation
