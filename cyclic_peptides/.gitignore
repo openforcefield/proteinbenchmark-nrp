@@ -1,0 +1,6 @@
+*.pdb
+*.svg
+*.xml
+*.nc
+*.log
+setup/
