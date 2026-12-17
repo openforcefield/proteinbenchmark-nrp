@@ -49,7 +49,7 @@
     {
       "name": "Cyclo-(TVGGVG)",
       "sequence": "TVGGVG",
-      "smiles": "N1[C@@H](C(O)C)C(=O)N[C@@H](C(C)C)C(=O)N[CH2]C(=O)N[CH2]C(=O)N[C@@H](C(C)C)C(=O)N[CH2]C1(=O)"
+      "smiles": "N1[C@@H]([C@H](O)C)C(=O)N[C@@H](C(C)C)C(=O)N[CH2]C(=O)N[CH2]C(=O)N[C@@H](C(C)C)C(=O)N[CH2]C1(=O)"
     },
     {
       "name": "Cyclo-(RVRAANG)",
